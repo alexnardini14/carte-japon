@@ -96,10 +96,9 @@ h2{font:700 19px var(--f-display);margin:26px 0 10px}
 .empty{color:var(--muted);font-size:14px;padding:26px 8px;text-align:center;line-height:1.5}
 
 /* Idées */
-.ig{margin-top:24px}
-.ih{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.ih h2{margin:3px 0 0}
-.ih .b{flex:none}
+#ideasBody{margin-top:16px}
+#ideasBody summary img{width:58px;height:58px;object-fit:cover;border-radius:10px;flex:none}
+#ideasBody summary em{display:block;font:700 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:2px}
 .idea{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:9px;box-shadow:var(--soft)}
 .idea img{width:76px;height:76px;object-fit:cover;border-radius:10px;flex:none;background:var(--chip)}
 .idea .txt{flex:1;min-width:0}
@@ -242,7 +241,7 @@ details[open] .chev{transform:rotate(90deg)}
 <!-- Idées sans lieu précis -->
 <section class="screen" id="s-ideas" hidden><div class="wrap">
   <h1>Idées</h1>
-  <p class="sub">Les trucs à goûter ou à faire qui ne sont pas sur la carte.</p>
+  <p class="sub">À goûter, où dormir, itinéraires : tout ce qui n’est pas un lieu précis.</p>
   <div id="ideasBody"></div>
 </div></section>
 
