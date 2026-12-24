@@ -269,10 +269,13 @@ function renderTrip(){
 function renderIdeas(){
   const el=$('ideasBody');
   if(!IDEAS){el.innerHTML='<p class="note">Les idées n’ont pas pu se charger. Vérifie ta connexion.</p>';return}
-  el.innerHTML=IDEAS.map(g=>{const d=g.items.filter(i=>ST[i.id]==='fait').length;
-    return `<div class="ig"><div class="ih"><div><div class="kick">${esc(g.k)}</div><h2>${esc(g.t)}</h2><p class="sub">${plural(g.items.length,'idée','idées')}${d?' · '+plural(d,'faite','faites'):''}</p></div>
-    ${/^https:\/\//.test(g.url||'')?`<a class="b" href="${esc(g.url)}" target="_blank" rel="noopener">Voir sur Insta</a>`:''}</div>
-    <div class="list">${g.items.map(i=>`<div class="idea${ST[i.id]==='fait'?' done':''}">${/^photos\/[\w-]+\.jpg$/.test(i.photo||'')?`<img src="${i.photo}" alt="" loading="lazy">`:''}<div class="txt"><b>${esc(i.t)}</b><span>${esc(i.w)}</span></div><button class="b fait" type="button" data-idea="${esc(i.id)}" aria-pressed="${ST[i.id]==='fait'}" aria-label="Fait : ${esc(i.t)}">✓</button></div>`).join('')}</div></div>`}).join('')}
+  el.innerHTML=IDEAS.map(g=>{const d=g.items.filter(i=>ST[i.id]==='fait').length,key='idee-'+g.id;
+    return `<details class="sec" data-sec="${esc(key)}"${openSecs.has(key)?' open':''}><summary>${pic(g.photo||g.items[0].photo)}<span class="t"><em>${esc(g.k)}</em>${esc(g.t)}<small>${g.k==='Itinéraires'?plural(g.items.length,'étape','étapes'):plural(g.items.length,'idée','idées')}${d?' · '+plural(d,'faite','faites'):''}</small></span><span class="chev">${I.chev}</span></summary>
+    <div class="in">${/^https:\/\//.test(g.url||'')?`<a class="b" href="${esc(g.url)}" target="_blank" rel="noopener">Voir sur Insta</a>`:''}
+    <div class="list">${g.items.map(i=>`<div class="idea${ST[i.id]==='fait'?' done':''}">${pic(i.photo)}<div class="txt"><b>${esc(i.t)}</b><span>${esc(i.w)}</span></div><button class="b fait" type="button" data-idea="${esc(i.id)}" aria-pressed="${ST[i.id]==='fait'}" aria-label="Fait : ${esc(i.t)}">✓</button></div>`).join('')}</div></div></details>`}).join('');
+  el.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)openSecs.add(d.dataset.sec);else openSecs.delete(d.dataset.sec);store.set(OPEN_KEY,[...openSecs])}));
+}
+const pic = u => /^photos\/[\w-]+\.jpg$/.test(u||'')?`<img src="${u}" alt="" loading="lazy">`:'';
 $('ideasBody').onclick=e=>{const b=e.target.closest('[data-idea]');if(!b)return;const k=b.dataset.idea;
   if(ST[k])delete ST[k];else ST[k]='fait';store.set(ST_KEY,ST);renderIdeas()};
 
