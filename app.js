@@ -13,6 +13,7 @@ const I = {
   map:S('<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>'),
   near:S('<path d="M3 11l18-8-8 18-2-8z"/>'),
   trip:S('<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 9l1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9.5h3M14 15.5h3"/>'),
+  idea:S('<path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.7.6-1 1.2-1 2h-5c0-.8-.3-1.4-1-2z"/>'),
   plus:S('<path d="M12 5v14M5 12h14"/>',2.4),
   expand:S('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   loc:S('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
@@ -43,7 +44,7 @@ const store = {
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Impossible d’enregistrer sur ce téléphone')}}
 };
 const LOCAL_KEY='pvt-japon-ajouts', ST_KEY='pvt-japon-statuts', CK_KEY='pvt-japon-checklist', OPEN_KEY='pvt-japon-ouverts';
-let PLACES=[], CHECK=null;
+let PLACES=[], CHECK=null, IDEAS=null;
 const ST = store.get(ST_KEY,{});     // id du lieu -> 'fait' | 'envie'
 const DONE = store.get(CK_KEY,{});   // id de tâche -> true
 const loadLocal = () => {const a=store.get(LOCAL_KEY,[]);return Array.isArray(a)?a.filter(p=>p&&isFinite(p.lat)&&isFinite(p.lng)):[]};
@@ -63,12 +64,13 @@ const visible = p => on[p.cat] && subOk(p) && (!mapQuery || hay(p).includes(mapQ
 let tab='home';
 function go(t){
   tab=t;
-  ['home','near','trip'].forEach(s=>$('s-'+s).hidden=s!==t);
+  ['home','near','ideas','trip'].forEach(s=>$('s-'+s).hidden=s!==t);
   $('s-add').hidden=true;
   document.querySelectorAll('.tabbar button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(t==='map')map.resize();else closePopup();
   if(t==='home')renderHome();
   if(t==='near')renderNear(true);
+  if(t==='ideas')renderIdeas();
   if(t==='trip')renderTrip();
 }
 $('tabbar').onclick=e=>{const b=e.target.closest('button');if(b){if(placing)endPlacing(true);go(b.dataset.tab)}};
@@ -124,7 +126,7 @@ function setupLayers(){
 // ---- Bulle d'un lieu (au-dessus du point, plus de panneau en bas) ----
 let popup=null;
 function closePopup(){if(popup){const p=popup;popup=null;p.remove()}}
-function googleLink(p){return p.cid?'https://maps.google.com/?cid='+encodeURIComponent(p.cid):'https://www.google.com/maps/search/?api=1&query='+p.lat+','+p.lng}
+function googleLink(p){return p.cid?'https://maps.google.com/?cid='+encodeURIComponent(p.cid):p.q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.q):'https://www.google.com/maps/search/?api=1&query='+p.lat+','+p.lng}
 const metaOf = p => [(p.sub||[]).map(s=>SUBS[s]).filter(Boolean).join(', ')||CATNAME[p.cat],p.city].filter(Boolean).join(' · ');
 function popHTML(p){
   const link=p.url&&/^https:\/\//.test(p.url)&&!/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(p.url);
@@ -138,6 +140,7 @@ function popHTML(p){
   <button class="b fait" type="button" data-s="fait" aria-pressed="${status(p)==='fait'}">Fait ✓</button>
   <button class="b envie" type="button" data-s="envie" aria-pressed="${status(p)==='envie'}">Envie ★</button>
   ${link?`<a class="b" href="${esc(p.url)}" target="_blank" rel="noopener">${see}</a>`:''}
+  ${(p.more||[]).filter(u=>/^https:\/\//.test(u)).map((u,i)=>`<a class="b" href="${esc(u)}" target="_blank" rel="noopener">Post ${i+2}</a>`).join('')}
   ${p.local?`<button class="b" type="button" data-del="1">Supprimer</button>`:''}</div></div>`}
 function openPopup(p){
   closePopup();
@@ -168,7 +171,7 @@ function renderSubs(){const el=$('subchips'),ids=Object.keys(SUBS).filter(k=>PLA
   el.hidden=!on.manger||!ids.length;
   if(subOn&&!ids.includes(subOn))subOn=null;
   el.innerHTML=`<button class="chip" type="button" data-sub="" aria-pressed="${!subOn}">Tout</button>`+ids.map(k=>`<button class="chip" type="button" data-sub="${k}" aria-pressed="${subOn===k}">${SUBS[k]}<span class="n">${PLACES.filter(p=>p.cat==='manger'&&(p.sub||[]).includes(k)).length}</span></button>`).join('')}
-function refreshAll(){drawPlaces();renderChips();renderSubs();if(tab==='home')renderHome();if(tab==='near')renderNear();if(tab==='trip')renderTrip()}
+function refreshAll(){drawPlaces();renderChips();renderSubs();if(tab==='home')renderHome();if(tab==='near')renderNear();if(tab==='ideas')renderIdeas();if(tab==='trip')renderTrip()}
 $('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;on[b.dataset.cat]=!on[b.dataset.cat];closePopup();drawPlaces();renderChips();renderSubs()};
 $('subchips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;subOn=b.dataset.sub||null;closePopup();drawPlaces();renderSubs()};
 
@@ -262,6 +265,17 @@ function renderTrip(){
     const y=$('s-trip').scrollTop;renderTrip();$('s-trip').scrollTop=y});
 }
 
+// ---- Idées : ce qui n'a pas de lieu précis (à goûter, où dormir…), donc pas sur la carte ----
+function renderIdeas(){
+  const el=$('ideasBody');
+  if(!IDEAS){el.innerHTML='<p class="note">Les idées n’ont pas pu se charger. Vérifie ta connexion.</p>';return}
+  el.innerHTML=IDEAS.map(g=>{const d=g.items.filter(i=>ST[i.id]==='fait').length;
+    return `<div class="ig"><div class="ih"><div><div class="kick">${esc(g.k)}</div><h2>${esc(g.t)}</h2><p class="sub">${plural(g.items.length,'idée','idées')}${d?' · '+plural(d,'faite','faites'):''}</p></div>
+    ${/^https:\/\//.test(g.url||'')?`<a class="b" href="${esc(g.url)}" target="_blank" rel="noopener">Voir sur Insta</a>`:''}</div>
+    <div class="list">${g.items.map(i=>`<div class="idea${ST[i.id]==='fait'?' done':''}">${/^photos\/[\w-]+\.jpg$/.test(i.photo||'')?`<img src="${i.photo}" alt="" loading="lazy">`:''}<div class="txt"><b>${esc(i.t)}</b><span>${esc(i.w)}</span></div><button class="b fait" type="button" data-idea="${esc(i.id)}" aria-pressed="${ST[i.id]==='fait'}" aria-label="Fait : ${esc(i.t)}">✓</button></div>`).join('')}</div></div>`}).join('')}
+$('ideasBody').onclick=e=>{const b=e.target.closest('[data-idea]');if(!b)return;const k=b.dataset.idea;
+  if(ST[k])delete ST[k];else ST[k]='fait';store.set(ST_KEY,ST);renderIdeas()};
+
 // ---- Ajout rapide ----
 let draft=null, placing=false;
 function parseLL(u){const m=u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||u.match(/[?&](?:q|query|ll|center)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
@@ -301,14 +315,16 @@ function reindex(){PLACES.forEach((p,i)=>{p._i=i})}
 async function getJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);return r.json()}
 let lastLoad=0;
 async function start(){
-  const [pl,ck]=await Promise.allSettled([getJSON('data/places.json'),getJSON('data/checklist.json')]);
+  const [pl,ck,id]=await Promise.allSettled([getJSON('data/places.json'),getJSON('data/checklist.json'),getJSON('data/idees.json')]);
   if(pl.status==='fulfilled'){PLACES=pl.value.concat(loadLocal());lastLoad=Date.now()}else{PLACES=loadLocal();toast('Impossible de charger les lieux. Vérifie ta connexion.')}
   if(ck.status==='fulfilled')CHECK=ck.value;
+  if(id.status==='fulfilled')IDEAS=id.value;
   reindex();renderChips();renderSubs();go(tab);
   if(map.isStyleLoaded())setupLayers();else map.on('load',setupLayers);
 }
 // Recharge les lieux au retour dans l'appli (depuis l'écran d'accueil, il n'y a pas de bouton pour actualiser)
-async function refreshData(){try{const pl=await getJSON('data/places.json');lastLoad=Date.now();
+async function refreshData(){getJSON('data/idees.json').then(d=>{IDEAS=d;if(tab==='ideas')renderIdeas()}).catch(()=>{});
+  try{const pl=await getJSON('data/places.json');lastLoad=Date.now();
   const before=PLACES.filter(p=>!p.local).length;closePopup();PLACES=pl.concat(PLACES.filter(p=>p.local));reindex();refreshAll();
   const diff=pl.length-before;if(diff>0)toast(diff>1?diff+' nouveaux lieux':'1 nouveau lieu')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastLoad>60000)refreshData()});

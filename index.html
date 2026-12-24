@@ -95,6 +95,19 @@ h2{font:700 19px var(--f-display);margin:26px 0 10px}
 .badge.envie{background:color-mix(in srgb,var(--star) 18%,transparent);color:var(--star)}
 .empty{color:var(--muted);font-size:14px;padding:26px 8px;text-align:center;line-height:1.5}
 
+/* Idées */
+.ig{margin-top:24px}
+.ih{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.ih h2{margin:3px 0 0}
+.ih .b{flex:none}
+.idea{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:9px;box-shadow:var(--soft)}
+.idea img{width:76px;height:76px;object-fit:cover;border-radius:10px;flex:none;background:var(--chip)}
+.idea .txt{flex:1;min-width:0}
+.idea b{display:block;font-weight:600;font-size:15px;line-height:1.3}
+.idea span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4;margin-top:3px}
+.idea .b{width:38px;height:38px;padding:0;flex:none}
+.idea.done img,.idea.done .txt{opacity:.5}
+
 /* Segments */
 .seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:16px calc(-1 * var(--gut)) 0;padding:0 var(--gut)}
 .seg::-webkit-scrollbar{display:none}
@@ -226,6 +239,13 @@ details[open] .chev{transform:rotate(90deg)}
   <div id="nearBody"></div>
 </div></section>
 
+<!-- Idées sans lieu précis -->
+<section class="screen" id="s-ideas" hidden><div class="wrap">
+  <h1>Idées</h1>
+  <p class="sub">Les trucs à goûter ou à faire qui ne sont pas sur la carte.</p>
+  <div id="ideasBody"></div>
+</div></section>
+
 <!-- Voyage -->
 <section class="screen" id="s-trip" hidden><div class="wrap">
   <div class="kick">Mon PVT</div>
@@ -251,6 +271,7 @@ details[open] .chev{transform:rotate(90deg)}
   <button type="button" data-tab="home" aria-current="page"><span class="ic" data-i="home"></span>Accueil</button>
   <button type="button" data-tab="map"><span class="ic" data-i="map"></span>Carte</button>
   <button type="button" data-tab="near"><span class="ic" data-i="near"></span>Autour</button>
+  <button type="button" data-tab="ideas"><span class="ic" data-i="idea"></span>Idées</button>
   <button type="button" data-tab="trip"><span class="ic" data-i="trip"></span>Voyage</button>
 </nav>
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.34.4/mapbox-gl.js"></script>

@@ -4,6 +4,8 @@ Carte perso pour le PVT au Japon (sept. 2027 → mai 2028) : restos, activités,
 
 - `data/places.json` : tous les lieux (catégorie, sous-catégorie, note, lien Google Maps).
 - `data/checklist.json` : la checklist PVT (d'après le guide des pvtistes).
+- `data/idees.json` : les idées sans lieu précis (onglet Idées).
+- `photos/` : photos des fiches venant d'Instagram.
 - `data/trip.json` : réservé à l'itinéraire (vide pour l'instant).
 - `config.js` : la clé publique Mapbox.
 
