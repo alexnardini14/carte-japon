@@ -128,12 +128,16 @@ function googleLink(p){return p.cid?'https://maps.google.com/?cid='+encodeURICom
 const metaOf = p => [(p.sub||[]).map(s=>SUBS[s]).filter(Boolean).join(', ')||CATNAME[p.cat],p.city].filter(Boolean).join(' · ');
 function popHTML(p){
   const link=p.url&&/^https:\/\//.test(p.url)&&!/google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(p.url);
-  return `<div class="pop"><h3><span class="dot" style="background:${color(p.cat)}"></span>${esc(placeName(p))}</h3><div class="meta">${esc(metaOf(p))}</div>
+  const see=!link?'':/^https:\/\/(www\.)?instagram\.com\//.test(p.url)?'Voir sur Insta':/^https:\/\/(\w+\.)?tiktok\.com\//.test(p.url)?'Voir sur TikTok':'Lien';
+  const video=link&&/instagram\.com\/(\w+\/)?reels?\/|tiktok\.com\//.test(p.url);
+  const img=/^photos\/[\w-]+\.(jpe?g|webp|png)$/.test(p.photo||'')?`<img src="${p.photo}" alt="">`:'';
+  const photo=img&&(link?`<a class="ph" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="${see}">${img}${video?`<span class="play">${I.reel}</span>`:''}</a>`:`<div class="ph">${img}</div>`);
+  return `<div class="pop">${photo}<h3><span class="dot" style="background:${color(p.cat)}"></span>${esc(placeName(p))}</h3><div class="meta">${esc(metaOf(p))}</div>
   ${p.note?`<p>${esc(p.note)}</p>`:''}
   <div class="acts"><a class="b pri" href="${esc(googleLink(p))}" target="_blank" rel="noopener">Y aller</a>
   <button class="b fait" type="button" data-s="fait" aria-pressed="${status(p)==='fait'}">Fait ✓</button>
   <button class="b envie" type="button" data-s="envie" aria-pressed="${status(p)==='envie'}">Envie ★</button>
-  ${link?`<a class="b" href="${esc(p.url)}" target="_blank" rel="noopener">Lien</a>`:''}
+  ${link?`<a class="b" href="${esc(p.url)}" target="_blank" rel="noopener">${see}</a>`:''}
   ${p.local?`<button class="b" type="button" data-del="1">Supprimer</button>`:''}</div></div>`}
 function openPopup(p){
   closePopup();
@@ -146,7 +150,7 @@ function openPopup(p){
     if(b.dataset.del){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confirmer';return}
       closePopup();PLACES=PLACES.filter(x=>x!==p);delete ST[p.id];store.set(ST_KEY,ST);reindex();saveLocal();refreshAll();toast('Lieu supprimé')}});
   // recentre en laissant la place à la bulle au-dessus du point
-  const P=pad();map.easeTo({center:[p.lng,p.lat],padding:{...P,top:P.top+170},duration:450});
+  const P=pad();map.easeTo({center:[p.lng,p.lat],padding:{...P,top:P.top+(p.photo?330:170)},duration:450});
 }
 // Depuis une liste : on passe sur la carte et on ouvre la bulle
 function showOnMap(p){

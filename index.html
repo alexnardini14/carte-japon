@@ -130,6 +130,12 @@ h2{font:700 19px var(--f-display);margin:26px 0 10px}
 .mapboxgl-popup-close-button{font-size:20px;width:30px;height:30px;color:var(--muted);right:4px;top:4px;border-radius:15px}
 .pop h3{margin:0 26px 0 0;font:700 16px/1.25 var(--f-display);display:flex;gap:8px;align-items:baseline}
 .pop h3 .dot{transform:translateY(-1px)}
+.pop .ph{display:block;position:relative;height:150px;margin:-13px -14px 11px;border-radius:16px 16px 0 0;overflow:hidden;background:var(--chip)}
+.pop .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.pop .play{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;padding:11px;border-radius:22px;background:rgba(0,0,0,.55);color:#fff}
+.pop .play svg{display:block;width:100%;height:100%}
+.pop:has(.ph) h3{margin-right:0}
+.mapboxgl-popup-content:has(.ph) .mapboxgl-popup-close-button{background:rgba(0,0,0,.5);color:#fff;z-index:1}
 .pop .meta{font-size:12.5px;color:var(--muted);margin:3px 0 0 17px}
 .pop p{font-size:13px;line-height:1.45;margin:8px 0 0;max-height:4.4em;overflow:auto}
 .pop .acts{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
