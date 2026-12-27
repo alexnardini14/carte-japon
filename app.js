@@ -44,10 +44,11 @@ const plural = (n,a,b) => n+' '+(n>1?b:a);
 // ---- Données gardées sur ce téléphone ----
 const store = {
   get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Impossible d’enregistrer sur ce téléphone')}}
+  raw(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Impossible d’enregistrer sur ce téléphone')}},
+  set(k,v){this.raw(k,v);if(window.onSaved&&(k===LOCAL_KEY||k===ST_KEY||k===CK_KEY))window.onSaved()}
 };
 const LOCAL_KEY='pvt-japon-ajouts', ST_KEY='pvt-japon-statuts', CK_KEY='pvt-japon-checklist', OPEN_KEY='pvt-japon-ouverts';
-let PLACES=[], CHECK=null, IDEAS=null;
+let PLACES=[], CHECK=null, IDEAS=null, SEASONS={}, ready=false;
 const ST = store.get(ST_KEY,{});     // id du lieu -> 'fait' | 'envie'
 const DONE = store.get(CK_KEY,{});   // id de tâche -> true
 const loadLocal = () => {const a=store.get(LOCAL_KEY,[]);return Array.isArray(a)?a.filter(p=>p&&isFinite(p.lat)&&isFinite(p.lng)):[]};
@@ -69,7 +70,7 @@ let tab='home';
 function go(t){
   tab=t;
   ['home','near','ideas','trip'].forEach(s=>$('s-'+s).hidden=s!==t);
-  $('s-add').hidden=true;$('hdock').hidden=t!=='home';$('mdock').hidden=t!=='map';
+  $('s-add').hidden=$('s-season').hidden=true;$('hdock').hidden=t!=='home';$('mdock').hidden=t!=='map';
   document.querySelectorAll('.tabbar button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(t==='map'){if(!hasMap)noMap();map.resize()}else closePopup();
   if(t==='home')renderHome();
@@ -154,6 +155,7 @@ function popHTML(p){
   const photo=img&&(link?`<a class="ph" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="${see}">${img}${video?`<span class="play">${I.reel}</span>`:''}</a>`:`<div class="ph">${img}</div>`);
   const jp=jpName(p),same=jp===shortName(p);
   return `<div class="pop">${photo}<h3>${esc(shortName(p))}</h3><div class="meta"><span class="dot" style="background:${color(p.cat)}"></span>${esc(metaOf(p))}</div>
+  ${seasonLine(p)}
   ${p.note?`<p>${esc(p.note)}</p>`:''}
   ${jp?`<button class="jp" type="button" data-jp="1"><span lang="ja">${same?'':esc(jp)}</span><small>Montrer en grand</small></button>`:''}
   <div class="acts"><a class="b pri" href="${esc(googleLink(p))}" target="_blank" rel="noopener">Y aller</a>
@@ -162,6 +164,29 @@ function popHTML(p){
   ${link?`<a class="b" href="${esc(p.url)}" target="_blank" rel="noopener">${see}</a>`:''}
   ${(p.more||[]).filter(u=>/^https:\/\//.test(u)).map((u,i)=>`<a class="b" href="${esc(u)}" target="_blank" rel="noopener">Post ${i+2}</a>`).join('')}
   ${p.local?`<button class="b" type="button" data-del="1">Supprimer</button>`:''}</div></div>`}
+// ---- C'est la saison : data/saisons.json, id du lieu -> {m: mois conseillés, f: mois fermés, t: texte} ----
+const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const thisMonth=()=>new Date().getMonth()+1;
+const inSeason=(m,k)=>PLACES.filter(p=>SEASONS[p.id]&&(SEASONS[p.id][k]||[]).includes(m));
+function seasonLine(p){const s=SEASONS[p.id];if(!s)return '';const m=thisMonth(),shut=(s.f||[]).includes(m),good=s.m.includes(m);
+  return `<div class="sea${shut?' shut':good?' good':''}">${shut?'<b>Fermé en ce moment.</b> ':good?'<b>C’est la saison.</b> ':''}${esc(s.t)}</div>`}
+let seaMonth=0;
+function seasonTile(){const m=thisMonth(),l=inSeason(m,'m'),de=/^[ao]/.test(MONTHS[m-1])?'d’':'de ';
+  if(!Object.keys(SEASONS).length)return '';
+  return `<button class="seatile" type="button" id="seaOpen"><span><b>C’est la saison</b><span>${l.length?plural(l.length,'lieu','lieux')+' au mois '+de+MONTHS[m-1]:'Que voir, mois par mois'}</span></span><span class="pics">${l.filter(p=>pic(p.photo)).slice(0,3).map(p=>pic(p.photo)).join('')}</span></button>`}
+function openSeason(){seaMonth=thisMonth();$('s-season').hidden=false;$('hdock').hidden=true;$('s-season').scrollTop=0;renderSeason();
+  const b=$('seaSeg').querySelector('[aria-pressed="true"]');if(b)$('seaSeg').scrollLeft=b.offsetLeft-16}
+function renderSeason(){
+  $('seaSeg').innerHTML=[9,10,11,12,1,2,3,4,5,6,7,8].map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===seaMonth}">${MONTHS[m-1]}</button>`).join('');
+  const card=p=>`<button class="seacard row" type="button" data-id="${esc(p.id)}">${pic(p.photo)||`<span class="ic" style="background:${color(p.cat)}">${I[p.cat]||''}</span>`}<span class="txt"><b>${esc(shortName(p))}</b><span class="m">${esc(p.city||'')}${badge(p)}</span><span class="why">${esc(SEASONS[p.id].t)}</span></span></button>`;
+  const l=inSeason(seaMonth,'m'),f=inSeason(seaMonth,'f');
+  $('seaBody').innerHTML=(l.length?`<div class="list">${l.map(card).join('')}</div>`:'<div class="empty">Aucune de tes fiches ne parle de ce mois-ci.</div>')
+    +(f.length?`<h2>Fermé ce mois-ci</h2><div class="list">${f.map(card).join('')}</div>`:'')
+    +'<p class="note">D’après les notes de tes lieux. Les dates changent un peu chaque année, vérifie avant d’y aller.</p>';
+  bindRows($('seaBody'))}
+$('seaSeg').onclick=e=>{const b=e.target.closest('button');if(b){seaMonth=+b.dataset.m;renderSeason()}};
+$('seaClose').innerHTML=I.close;
+$('seaClose').onclick=()=>go('home');
 function showBig(t){const d=document.createElement('button');d.type='button';d.className='show'+(t.length>12?' long':'');
   d.innerHTML=`<b lang="ja">${esc(t)}</b><span>Touche l’écran pour fermer</span>`;d.onclick=()=>d.remove();document.body.appendChild(d);d.focus()}
 function openPopup(p){
@@ -267,7 +292,8 @@ function renderHome(){
   const cities=Object.entries(by).filter(([c,l])=>c&&l.length>=CITY_MIN).sort((a,b)=>b[1].length-a[1].length);
   const rest=Object.entries(by).filter(([c,l])=>!c||l.length<CITY_MIN).flatMap(([,l])=>l);
   homeAreas=Object.fromEntries(cities);homeAreas['*']=rest;
-  el.innerHTML=`<div class="tiles">${cities.map(([c,l],i)=>tileHTML(c,c,l.length,i===0)).join('')}${rest.length?tileHTML('*','Ailleurs',rest.length):''}</div>`;
+  el.innerHTML=`${seasonTile()}<div class="tiles">${cities.map(([c,l],i)=>tileHTML(c,c,l.length,i===0)).join('')}${rest.length?tileHTML('*','Ailleurs',rest.length):''}</div>`;
+  if($('seaOpen'))$('seaOpen').onclick=openSeason;
   el.querySelectorAll('.tile').forEach(t=>t.onclick=()=>openArea(homeAreas[t.dataset.city]));
 }
 function openArea(list){if(!list||!list.length)return;go('map');closePopup();if(!hasMap)return;
@@ -323,7 +349,8 @@ function renderTrip(){
     return `<details class="sec" data-sec="${s.id}"${openSecs.has(s.id)?' open':''}><summary><span class="t">${esc(s.t)}<small>${d===its.length?'Tout est fait':d+' sur '+its.length}</small>${matches(its)}</span><span class="chev">${I.chev}</span></summary>
     <div class="in">${s.d?`<p class="desc">${esc(s.d)}</p>`:''}${s.g.map(g=>`${s.g.length>1||g.t!=='À faire'?`<div class="gt">${esc(g.t)}</div>`:''}${g.items.map(i=>`<label class="ck"><input type="checkbox" data-ck="${i.id}"${DONE[i.id]?' checked':''}><span>${esc(i.t)}</span></label>`).join('')}`).join('')}</div></details>`}).join('')
     :'<p class="note">La checklist n’a pas pu se charger. Vérifie ta connexion.</p>'}
-  <p class="note">${CHECK?'D’après le '+esc(CHECK.source)+'. ':''}Tes cases cochées, envies et lieux faits sont gardés sur ce téléphone.</p>`;
+  <p class="note">${CHECK?'D’après le '+esc(CHECK.source)+'. ':''}Tes cases cochées, envies et lieux faits sont gardés sur ce téléphone.</p>
+  ${window.syncHTML?window.syncHTML():''}`;
   bindRows(el);
   el.querySelectorAll('details.sec').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)openSecs.add(d.dataset.sec);else openSecs.delete(d.dataset.sec);store.set(OPEN_KEY,[...openSecs])}));
   el.querySelectorAll('[data-ck]').forEach(c=>c.onchange=()=>{if(c.checked)DONE[c.dataset.ck]=true;else delete DONE[c.dataset.ck];store.set(CK_KEY,DONE);
@@ -384,11 +411,12 @@ function reindex(){PLACES.forEach((p,i)=>{p._i=i})}
 async function getJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);return r.json()}
 let lastLoad=0;
 async function start(){
-  const [pl,ck,id]=await Promise.allSettled([getJSON('data/places.json'),getJSON('data/checklist.json'),getJSON('data/idees.json')]);
+  const [pl,ck,id,sa]=await Promise.allSettled([getJSON('data/places.json'),getJSON('data/checklist.json'),getJSON('data/idees.json'),getJSON('data/saisons.json')]);
   if(pl.status==='fulfilled'){PLACES=pl.value.concat(loadLocal());lastLoad=Date.now()}else{PLACES=loadLocal();toast('Impossible de charger les lieux. Vérifie ta connexion.')}
   if(ck.status==='fulfilled')CHECK=ck.value;
   if(id.status==='fulfilled')IDEAS=id.value;
-  reindex();renderChips();go(tab);
+  if(sa.status==='fulfilled')SEASONS=sa.value;
+  ready=true;reindex();renderChips();go(tab);if(window.onReady)window.onReady();
   if(!hasMap)return;
   if(map.isStyleLoaded())setupLayers();else map.on('load',setupLayers);
 }
