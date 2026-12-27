@@ -57,11 +57,12 @@ function setStatus(p,s){if(ST[p.id]===s)delete ST[p.id];else ST[p.id]=s;store.se
 const badge = p => status(p)==='fait'?'<span class="badge fait">Fait</span>':status(p)==='envie'?'<span class="badge envie">Envie</span>':'';
 
 // ---- Filtres de la carte ----
-let subOn=null, mapQuery='';
-const on = Object.fromEntries(CATS.map(c=>[c.id,true]));
-const subOk = p => p.cat!=='manger' || !subOn || (p.sub||[]).includes(subOn);
+// Rien de coché = tout. Sinon, seulement ce qui est coché : 'manger', 'activite'… ou une cuisine, 'sub:ramen'.
+let mapQuery='';
+const picked=new Set();
+const pickOk = p => !picked.size || picked.has(p.cat) || (p.cat==='manger'&&(p.sub||[]).some(s=>picked.has('sub:'+s)));
 const hay = p => fold(placeName(p)+' '+(p.city||'')+' '+(p.note||'')+' '+CATNAME[p.cat]+' '+(p.sub||[]).map(s=>SUBS[s]).join(' '));
-const visible = p => on[p.cat] && subOk(p) && (!mapQuery || hay(p).includes(mapQuery));
+const visible = p => pickOk(p) && (!mapQuery || hay(p).includes(mapQuery));
 
 // ---- Navigation par onglets ----
 let tab='home';
@@ -186,7 +187,7 @@ function openPopup(p){
 }
 // Depuis une liste : on passe sur la carte et on ouvre la bulle
 function showOnMap(p){
-  if(!visible(p)){on[p.cat]=true;subOn=null;mapQuery='';$('mq').value='';$('mqx').hidden=true;mDock();drawPlaces();renderChips();renderSubs()}
+  if(!visible(p)){picked.clear();mapQuery='';$('mq').value='';$('mqx').hidden=true;mDock();drawPlaces();renderChips()}
   go('map');
   map.jumpTo({center:[p.lng,p.lat],zoom:Math.max(map.getZoom(),15.5)});
   openPopup(p);
@@ -194,15 +195,25 @@ function showOnMap(p){
 
 // ---- Filtres (puces) ----
 const count = id => PLACES.filter(p=>p.cat===id).length;
-function renderChips(){$('chips').innerHTML=CATS.filter(c=>count(c.id)>0).map(c=>
-  `<button class="chip" type="button" data-cat="${c.id}" aria-pressed="${on[c.id]}"><span class="dot" style="background:${color(c.id)}"></span>${c.label}<span class="n">${count(c.id)}</span></button>`).join('')}
-function renderSubs(){const el=$('subchips'),ids=Object.keys(SUBS).filter(k=>PLACES.some(p=>p.cat==='manger'&&(p.sub||[]).includes(k)));
-  el.hidden=!on.manger||!ids.length;
-  if(subOn&&!ids.includes(subOn))subOn=null;
-  el.innerHTML=`<button class="chip" type="button" data-sub="" aria-pressed="${!subOn}">Tout</button>`+ids.map(k=>`<button class="chip" type="button" data-sub="${k}" aria-pressed="${subOn===k}">${SUBS[k]}<span class="n">${PLACES.filter(p=>p.cat==='manger'&&(p.sub||[]).includes(k)).length}</span></button>`).join('')}
-function refreshAll(){drawPlaces();renderChips();renderSubs();if(tab==='home')renderHome();if(tab==='near')renderNear();if(tab==='ideas')renderIdeas();if(tab==='trip')renderTrip()}
-$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;on[b.dataset.cat]=!on[b.dataset.cat];closePopup();drawPlaces();renderChips();renderSubs()};
-$('subchips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;subOn=b.dataset.sub||null;closePopup();drawPlaces();renderSubs()};
+const chip=(key,label,n,pressed,dot='')=>`<button class="chip" type="button" data-f="${key}" aria-pressed="${pressed}">${dot}${label}${n===''?'':`<span class="n">${n}</span>`}</button>`;
+function renderChips(){
+  $('chips').innerHTML=chip('','Tout','',!picked.size)+CATS.filter(c=>count(c.id)>0).map(c=>chip(c.id,c.label,count(c.id),picked.has(c.id),`<span class="dot" style="background:${color(c.id)}"></span>`)).join('');
+  const nb=k=>PLACES.filter(p=>p.cat==='manger'&&(p.sub||[]).includes(k)).length;
+  $('subchips').innerHTML=Object.keys(SUBS).filter(nb).map(k=>chip('sub:'+k,SUBS[k],nb(k),picked.has('sub:'+k))).join('')}
+function refreshAll(){drawPlaces();renderChips();if(tab==='home')renderHome();if(tab==='near')renderNear();if(tab==='ideas')renderIdeas();if(tab==='trip')renderTrip()}
+$('mtop').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;
+  if(!f)picked.clear();
+  else if(picked.has(f))picked.delete(f);
+  else{
+    // une cuisine précise remplace « Manger », et inversement
+    if(f.startsWith('sub:'))picked.delete('manger');
+    if(f==='manger')[...picked].forEach(k=>{if(k.startsWith('sub:'))picked.delete(k)});
+    picked.add(f)}
+  closePopup();drawPlaces();renderChips();if(picked.size)showMatches()};
+// Si aucun lieu coché n'est à l'écran, la carte va les chercher
+function showMatches(){if(!hasMap)return;const r=PLACES.filter(visible);if(!r.length)return;
+  const v=map.getBounds();if(r.some(p=>v.contains([p.lng,p.lat])))return;
+  const b=new mapboxgl.LngLatBounds();r.forEach(p=>b.extend([p.lng,p.lat]));map.fitBounds(b,{padding:pad(),maxZoom:15,duration:700})}
 
 // Recherche sur la carte
 let mt,ht;
@@ -260,6 +271,7 @@ function renderHome(){
   el.querySelectorAll('.tile').forEach(t=>t.onclick=()=>openArea(homeAreas[t.dataset.city]));
 }
 function openArea(list){if(!list||!list.length)return;go('map');closePopup();if(!hasMap)return;
+  picked.clear();drawPlaces();renderChips();
   const b=new mapboxgl.LngLatBounds();list.forEach(p=>b.extend([p.lng,p.lat]));
   map.fitBounds(b,{padding:pad(),maxZoom:14,duration:0})}
 // La recherche monte en haut tant qu'on écrit, sinon le clavier la cacherait
@@ -361,7 +373,7 @@ $('plCancel').onclick=()=>endPlacing();
 $('plOk').onclick=()=>{const c=map.getCenter();draft.ll=[c.lat,c.lng];endPlacing()};
 $('f-save').onclick=()=>{syncDraft();if(!draft.ll){toast('Il manque la position du lieu');return}
   const p={id:'u'+Date.now(),cat:draft.cat,sub:[],name:draft.name.trim()||'Nouveau lieu',city:'',lat:draft.ll[0],lng:draft.ll[1],note:draft.note.trim(),url:draft.url,cid:'',src:'Ajouté depuis ce téléphone',local:true};
-  PLACES.push(p);reindex();saveLocal();on[p.cat]=true;closeAdd();refreshAll();showOnMap(p);toast('Lieu ajouté')};
+  PLACES.push(p);reindex();saveLocal();closeAdd();refreshAll();showOnMap(p);toast('Lieu ajouté')};
 
 let tt;
 function toast(t){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}
@@ -376,7 +388,7 @@ async function start(){
   if(pl.status==='fulfilled'){PLACES=pl.value.concat(loadLocal());lastLoad=Date.now()}else{PLACES=loadLocal();toast('Impossible de charger les lieux. Vérifie ta connexion.')}
   if(ck.status==='fulfilled')CHECK=ck.value;
   if(id.status==='fulfilled')IDEAS=id.value;
-  reindex();renderChips();renderSubs();go(tab);
+  reindex();renderChips();go(tab);
   if(!hasMap)return;
   if(map.isStyleLoaded())setupLayers();else map.on('load',setupLayers);
 }
