@@ -218,5 +218,59 @@
     "w": "Ryokan Sansō Tensui."
    }
   ]
+ },
+ {
+  "id": "conseils-1",
+  "t": "Les erreurs à éviter au premier voyage",
+  "k": "Conseils",
+  "url": "https://www.instagram.com/p/C5It1zCvJJe/",
+  "photo": "photos/C5It1zCvJJe_3.jpg",
+  "items": [
+   {
+    "id": "i-cons-1",
+    "t": "Rester au moins 3 jours à Kyoto",
+    "w": "Il y a beaucoup à explorer.",
+    "photo": "photos/C5It1zCvJJe_2.jpg"
+   },
+   {
+    "id": "i-cons-2",
+    "t": "Voir le Fuji depuis le Shinkansen",
+    "w": "De Tokyo vers Osaka, siège E, à droite. Siège D en Green Car.",
+    "photo": "photos/C5It1zCvJJe_3.jpg"
+   },
+   {
+    "id": "i-cons-3",
+    "t": "Dormir près d’une gare",
+    "w": "Pour moins marcher après une longue journée de visites.",
+    "photo": "photos/C5It1zCvJJe_4.jpg"
+   },
+   {
+    "id": "i-cons-4",
+    "t": "Partir avec une valise vide",
+    "w": "Pour ramener tes achats. Et si un truc te plaît, achète-le sur place.",
+    "photo": "photos/C5It1zCvJJe_5.jpg"
+   },
+   {
+    "id": "i-cons-5",
+    "t": "Comparer les assurances",
+    "w": "Le post regrette d’avoir trop payé et cite Genki et Klook.",
+    "photo": "photos/C5It1zCvJJe_6.jpg"
+   }
+  ]
+ },
+ {
+  "id": "tokyo-nuit",
+  "t": "Tokyo la nuit",
+  "k": "Ambiance",
+  "url": "https://www.instagram.com/reel/DXa5KnzDBDf/",
+  "photo": "photos/DXa5KnzDBDf.jpg",
+  "items": [
+   {
+    "id": "i-nuit-1",
+    "t": "Boire un verre dans un petit bar de rue",
+    "w": "Le réel ne donne ni le nom ni l’adresse du bar.",
+    "photo": "photos/DXa5KnzDBDf.jpg"
+   }
+  ]
  }
 ]
